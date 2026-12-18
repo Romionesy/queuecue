@@ -1,0 +1,5 @@
+# WiFi 密碼，不要上傳
+esp32/queuecue_esp32/secrets.h
+
+.DS_Store
+__pycache__/

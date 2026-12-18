@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3F3A38">
+<title>QueueCue 校園公車</title>
+<style>
+  @font-face {
+    font-family: "TaiwanPearl";
+    src: url("assets/TaiwanPearl-subset.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+  }
+
+  /* Figma 設計稿的色彩與字級 */
+  :root {
+    --pink: #F06A80;
+    --ink: #3F3A38;
+    --lavender: #9EA9EE;
+    --orange: #F5A06A;
+    --green: #73A887;
+    --yellow: #D8AD55;
+    --red: #C85C4A;
+    --white: #FFFFFF;
+
+    --fs-s: 7px;     /* 小字 */
+    --fs-m: 12px;    /* 中字 */
+    --fs-l: 18px;    /* 大字 */
+    --fs-xl: 30px;   /* 超大字 */
+
+    --footer-h: 74px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--white);
+    color: #000;
+    font-family: "TaiwanPearl", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    font-weight: 400;
+    line-height: normal;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  img { display: block; }
+  [hidden] { display: none !important; }
+
+  .app {
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding-bottom: calc(var(--footer-h) + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+  }
+
+  /* ---------- navbar ---------- */
+  .navbar {
+    position: sticky; top: 0; z-index: 10;
+    height: calc(74px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 19px 0 27px;
+    background: var(--ink);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { position: relative; width: 60px; height: 47px; margin-top: -1px; }
+  .logo img, .logo span { position: absolute; }
+  .logo .c1 { left: 1.98px; top: 0; }
+  .logo .c2 { left: 27.23px; top: 0; }
+  .logo .tie { left: 20.3px; top: 19.31px; }
+  .logo .d1 { left: 21.54px; top: 20.55px; }
+  .logo .d2 { left: 45.56px; top: 25.75px; }
+  .logo span { top: 28.97px; font-size: 11.884px; white-space: nowrap; }
+  .logo .w1 { left: 0; color: var(--white); }
+  .logo .w2 { left: 37.63px; color: var(--orange); }
+  .timetable-link {
+    font-size: var(--fs-m); color: var(--white);
+    text-decoration: underline; text-decoration-skip-ink: none;
+    margin-top: 2px;
+  }
+
+  /* ---------- 上山 / 下山 / 我的最愛 ---------- */
+  .tabs { display: flex; justify-content: center; gap: 34px; margin-top: 23px; }
+  .tab {
+    width: 72px; height: 27px; border-radius: 18px;
+    background: var(--lavender); color: var(--white);
+    font-size: var(--fs-m);
+    display: flex; align-items: center; justify-content: center;
+    padding: 4px 0 5px;
+    transition: background-color .2s;
+  }
+  .tab[aria-selected="true"] { background: var(--pink); }
+
+  /* ---------- 選擇站點 + 預估到站時間 ---------- */
+  .arrival {
+    position: relative;
+    margin: 23px 0 0;
+    height: 164px;
+    padding: 14px 0 0 45px;
+  }
+  .arrival::before {
+    content: ""; position: absolute; inset: 0 -60px 0 -20px;
+    background: var(--lavender); opacity: .15; border-radius: 30px;
+  }
+  .arrival > * { position: relative; }
+  .station-row { display: flex; align-items: center; gap: 10px; }
+  .station-picker {
+    flex: 0 1 232px; height: 50px; border-radius: 7px;
+    background: var(--lavender); color: var(--white);
+    padding: 3px 0 0 8px; text-align: left;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .station-picker .lbl { display: block; font-size: 11.884px; }
+  .station-picker .name { display: block; font-size: var(--fs-l); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+  .station-picker .chev { width: 24px; height: 24px; display: grid; place-items: center; margin-right: 8px; transform: rotate(90deg); flex: none; }
+  .next-label { font-size: var(--fs-l); margin-top: 15px; }
+  .eta { display: flex; align-items: baseline; gap: 7px; margin-top: 10px; }
+  .eta-big { font-size: var(--fs-xl); letter-spacing: 3px; white-space: nowrap; }
+  .eta-small { font-size: var(--fs-l); }
+
+  /* ---------- 搭乘狀態 ---------- */
+  .boarding { padding: 23px 47px 0; height: 188px; }
+  .boarding-head { display: flex; justify-content: space-between; align-items: center; }
+  .boarding-head h2 { margin: 0; font-size: var(--fs-m); font-weight: 400; }
+  .seats { font-size: 10px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #BDB8B5; flex: none; transition: background-color .3s; }
+  .live-dot.on { background: var(--green); }
+  .zones { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 9px; }
+  .zone {
+    height: 32px; border-radius: 7px; color: var(--white);
+    font-size: var(--fs-m);
+    display: flex; align-items: center; padding: 0 15px;
+    transition: background-color .3s;
+  }
+  .zone .z { width: 61px; flex: none; }
+  .zone[data-s="high"]  { background: var(--green); }
+  .zone[data-s="maybe"] { background: var(--yellow); }
+  .zone[data-s="next"]  { background: var(--red); }
+
+  /* ---------- 路線與即時位置 ---------- */
+  .route-title { font-size: var(--fs-m); font-weight: 400; margin: 8px 0 0 45px; }
+  .map-wrap { margin: 2px 19px 0; position: relative; }
+  .map {
+    position: absolute; left: 0; top: 0;
+    width: 351px; height: 366px;
+    transform-origin: 0 0;
+  }
+  .map > * { position: absolute; }
+  .map .bg { left: 10px; top: 10px; width: 331px; height: 346px; border-radius: 26px; background: var(--ink); opacity: .15; }
+  .map .route { left: 72.18px; top: 61.11px; }
+  .pin { width: 24px; height: 24px; }
+  .pin img { position: absolute; inset: 0; transition: opacity .2s; }
+  .pin .cur { opacity: 0; }
+  .pin.current .cur { opacity: 1; }
+  .pin.current .def { opacity: 0; }
+  .pin::after { content: ""; position: absolute; inset: -8px; } /* 加大點擊範圍 */
+  .tag {
+    background: var(--ink); color: var(--white); border-radius: 5px;
+    padding: 4px 7px; font-size: var(--fs-m); white-space: nowrap; text-align: center;
+  }
+  .bus { width: 37.14px; height: 26px; transition: left 1s linear, top 1s linear, opacity .3s; pointer-events: none; }
+  .bus-card { left: 30px; top: 28px; width: 101px; height: 44px; border-radius: 7px; background: var(--lavender); }
+  .bus-card img { position: absolute; left: 7px; top: 9px; }
+  .bus-card .k { position: absolute; left: 51px; top: 9px; font-size: var(--fs-s); color: var(--white); white-space: nowrap; }
+  .bus-card .v { position: absolute; left: 51px; top: 19px; font-size: var(--fs-m); color: var(--white); white-space: nowrap; }
+
+  /* ---------- footer ---------- */
+  .footer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: var(--pink);
+    height: calc(var(--footer-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .footer nav {
+    max-width: 430px; height: var(--footer-h); margin: 0 auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); align-items: start;
+    padding: 10px 23px 0;
+  }
+  .footer a {
+    color: var(--white); text-decoration: none; font-size: var(--fs-m);
+    display: flex; flex-direction: column; align-items: center; justify-self: center;
+  }
+  .footer .ico { width: 38px; height: 38px; display: grid; place-items: center; }
+  .footer .home .ico { width: 33px; height: 33px; margin: 2px 0 0; }
+  .footer .home span { margin-top: 0; }
+  .footer span { margin-top: -3px; white-space: nowrap; }
+
+  /* ---------- 底部選單（選站點、時刻表） ---------- */
+  .sheet-backdrop {
+    position: fixed; inset: 0; z-index: 20; background: rgba(63,58,56,.45);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+    max-width: 430px; margin: 0 auto;
+    background: var(--white); border-radius: 26px 26px 0 0;
+    padding: 10px 24px calc(24px + env(safe-area-inset-bottom));
+    transform: translateY(105%); transition: transform .25s ease;
+  }
+  .sheet.open { transform: none; }
+  .sheet .grip { width: 36px; height: 4px; border-radius: 2px; background: #D9D6D4; margin: 0 auto 14px; }
+  .sheet h3 { margin: 0 0 12px; font-size: var(--fs-l); font-weight: 400; }
+  .sheet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .sheet li button {
+    width: 100%; min-height: 44px; border-radius: 7px; padding: 8px 14px;
+    text-align: left; font-size: 15px;
+    background: rgba(158,169,238,.15); color: #000;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sheet li button[aria-checked="true"] { background: var(--lavender); color: var(--white); }
+  .sheet li img { flex: none; }
+  .sheet p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink); }
+  .sheet.tall { max-height: 88vh; display: flex; flex-direction: column; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .sheet-head h3 { margin: 0; }
+  .tabs.small { margin: 0; gap: 10px; }
+  .timetable { overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 7px; border: 1px solid #E6E3E1; min-height: 0; }
+  .timetable img { width: 100%; height: auto; }
+  .sheet .hint { font-size: var(--fs-m); color: #8A8582; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="navbar">
+    <div class="logo" role="img" aria-label="QueueCue">
+      <img class="c2" src="assets/logo-subtract.svg" width="26.789" height="28.225" alt="">
+      <img class="c1" src="assets/logo-subtract1.svg" width="28.225" height="28.225" alt="">
+      <img class="tie" src="assets/logo-union.svg" width="29.216" height="10.398" alt="">
+      <img class="d1" src="assets/logo-dot.svg" width="2.723" height="2.723" alt="">
+      <img class="d2" src="assets/logo-dot.svg" width="2.723" height="2.723" alt="">
+      <span class="w1">Queue</span><span class="w2">Cue</span>
+    </div>
+    <button class="timetable-link" id="timetableBtn" type="button">校車時刻表</button>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-dir="up" aria-selected="true">上山</button>
+    <button class="tab" role="tab" data-dir="down" aria-selected="false">下山</button>
+    <button class="tab" role="tab" data-dir="fav" aria-selected="false">我的最愛</button>
+  </div>
+
+  <section class="arrival">
+    <div class="station-row">
+      <img src="assets/station-icon.svg" width="42" height="42" alt="">
+      <button class="station-picker" id="stationBtn" type="button" aria-haspopup="dialog">
+        <span>
+          <span class="lbl">目前站點</span>
+          <span class="name" id="stationName">綜二館</span>
+        </span>
+        <span class="chev"><img src="assets/chevron.svg" width="12" height="7.4" alt=""></span>
+      </button>
+    </div>
+    <div class="next-label">下一班車</div>
+    <div class="eta" aria-live="polite">
+      <span class="eta-big" id="etaBig">約3分鐘</span>
+      <span class="eta-small">抵達</span>
+    </div>
+  </section>
+
+  <section class="boarding">
+    <div class="boarding-head">
+      <h2>搭乘狀態</h2>
+      <div class="seats" id="seats" title="">
+        <span class="live-dot" id="liveDot"></span>
+        <span id="seatsText">車上剩餘座位 5</span>
+      </div>
+    </div>
+    <ul class="zones">
+      <li class="zone" data-s="high"><span class="z">A區</span><span class="t">高機率可上車</span></li>
+      <li class="zone" data-s="maybe"><span class="z">B區</span><span class="t">可能可上車</span></li>
+      <li class="zone" data-s="next"><span class="z">C區</span><span class="t">建議搭下一班</span></li>
+    </ul>
+  </section>
+
+  <h2 class="route-title">路線與即時位置</h2>
+  <div class="map-wrap" id="mapWrap">
+    <div class="map" id="map">
+      <div class="bg"></div>
+      <img class="route" src="assets/route.svg" width="207.756" height="263.277" alt="">
+      <!-- 站牌、站名、校車由程式產生 -->
+      <div class="bus-card">
+        <img src="assets/bus.svg" width="37.143" height="26" alt="">
+        <span class="k">距離本站</span>
+        <span class="v" id="distText">200公尺</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <nav>
+    <a class="home" href="#" aria-current="page">
+      <span class="ico"><img src="assets/home.svg" width="28.25" height="31" alt=""></span>
+      <span>首頁</span>
+    </a>
+    <a href="#">
+      <span class="ico"><img src="assets/id-card.svg" width="38" height="38" alt=""></span>
+      <span>電子識別證</span>
+    </a>
+    <a href="#">
+      <span class="ico"><img src="assets/mail.svg" width="31.667" height="25.333" alt=""></span>
+      <span>APP訊息</span>
+    </a>
+  </nav>
+</footer>
+
+<div class="sheet-backdrop" id="backdrop"></div>
+<div class="sheet" id="stationSheet" role="dialog" aria-label="選擇站點">
+  <div class="grip"></div>
+  <h3>選擇站點</h3>
+  <ul id="stationList"></ul>
+</div>
+<div class="sheet tall" id="timetableSheet" role="dialog" aria-label="校車時刻表">
+  <div class="grip"></div>
+  <div class="sheet-head">
+    <h3>校車時刻表</h3>
+    <div class="tabs small" role="tablist">
+      <button class="tab" role="tab" data-tt="up" aria-selected="true">上山</button>
+      <button class="tab" role="tab" data-tt="down" aria-selected="false">下山</button>
+    </div>
+  </div>
+  <div class="timetable">
+    <img id="ttUp" data-src="assets/timetable-up.webp" width="1100" height="1556" alt="校園公車上山時刻表">
+    <img id="ttDown" data-src="assets/timetable-down.webp" width="1100" height="1556" alt="校園公車下山時刻表" hidden>
+  </div>
+  <p class="hint">兩指放大可以看清楚</p>
+</div>
+
+<script>
+// ===================== 設定 =====================
+// 感測器資料有兩個來源：
+// 1. 網頁由 ESP32 提供時（http://192.168.4.1 等），直接讀 ESP32 的 /data
+// 2. 其他地方（GitHub Pages）從雲端讀：ESP32 把人數送到公共 MQTT 伺服器
+const SENSOR_URL = "/data";
+const POLL_MS = 1000;
+const MQTT_URL = "wss://broker.hivemq.com:8884/mqtt";
+const MQTT_TOPIC = "queuecue-t2s-7f3k9q/bus1";   // 要跟 ESP32 程式裡的 MQTT_TOPIC 一樣
+const MQTT_LIB = "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";
+const STALE_MS = 15000;   // 超過 15 秒沒收到雲端資料，就當作感測器離線
+
+// 預設值；連上感測器後會改用 ESP32 送來的設定
+let capacity = 30;   // 校車可載人數
+let zoneSize = 5;    // A、B、C 區各可排幾人
+
+// 模擬校車（沒有 GPS 之前）
+const METERS_PER_PX = 5;      // 地圖上 1 像素 = 5 公尺
+const SPEED_M_PER_MIN = 200;  // 校車平均速度（含停站）
+const LAYOVER_MIN = 2;        // 到終點後休息幾分鐘再發車
+const BUS_COUNT = 2;          // 同時有幾台車在跑
+
+// ===================== 地圖資料 =====================
+// 路線轉折點（與 Figma 路線圖一致）
+const P = [
+  [279.5, 62], [230.5, 86.5], [200.5, 143.5], [119.5, 186],
+  [73.5, 277], [149, 323], [206.5, 225], [200.5, 143.5],
+];
+// 站點：名稱、站牌位置（路線點編號）、站名標籤位置
+const STATIONS = [
+  { name: "北校門口",     pt: [0],    tag: [207, 21] },
+  { name: "綜二館",       pt: [1],    tag: [240, 86] },
+  { name: "楓林小徑",     pt: [2, 7], tag: [214, 133] },
+  { name: "人社院/生科館", pt: [3],    tag: [30, 131] },
+  { name: "台積館",       pt: [4],    tag: [23, 286] },
+  { name: "竹師教育學院大樓/南門停車場", pt: [5], tag: [169, 303], html: "竹師教育學院大樓<br>/南門停車場" },
+  { name: "奕園停車場",   pt: [6],    tag: [225, 214] },
+];
+// 上山：沿著 0→7；下山：反過來
+const PATHS = { up: [0, 1, 2, 3, 4, 5, 6, 7], down: [7, 6, 5, 4, 3, 2, 1, 0] };
+
+// ===================== 狀態 =====================
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+let dir = store.get("qc-dir", "up");
+let lastRouteDir = dir === "fav" ? "up" : dir;
+let stationIdx = Math.max(0, STATIONS.findIndex(s => s.name === store.get("qc-station", "綜二館")));
+let onBoard = capacity - 5;   // 還沒連上感測器前的示範值
+let everLive = false;
+let live = false;
+
+const $ = id => document.getElementById(id);
+const map = $("map");
+
+// ===================== 建立地圖元素 =====================
+const pinEls = [];
+STATIONS.forEach((s, i) => {
+  const [x, y] = P[s.pt[0]];
+  const pin = document.createElement("button");
+  pin.className = "pin";
+  pin.style.left = (x - 12) + "px";
+  pin.style.top = (y - 22) + "px";
+  pin.setAttribute("aria-label", s.name);
+  pin.innerHTML = '<img class="def" src="assets/pin.svg" width="24" height="24" alt="">' +
+                  '<img class="cur" src="assets/pin-current.svg" width="24" height="24" alt="">';
+  pin.addEventListener("click", () => selectStation(i));
+  map.appendChild(pin);
+  pinEls.push(pin);
+
+  const tag = document.createElement("div");
+  tag.className = "tag";
+  tag.style.left = s.tag[0] + "px";
+  tag.style.top = s.tag[1] + "px";
+  tag.innerHTML = s.html || s.name;
+  map.appendChild(tag);
+});
+// 卡片要在站牌之上
+map.appendChild(map.querySelector(".bus-card"));
+
+const busEls = [];
+for (let b = 0; b < BUS_COUNT; b++) {
+  const bus = document.createElement("img");
+  bus.className = "bus";
+  bus.src = "assets/bus.svg";
+  bus.width = 37.143; bus.height = 26; bus.alt = "";
+  map.insertBefore(bus, map.querySelector(".pin"));   // 校車在站牌下面，靠站時才看得到站牌
+  busEls.push(bus);
+}
+
+// 地圖依螢幕寬度等比例縮放
+function fitMap() {
+  const w = $("mapWrap").clientWidth;
+  const s = Math.min(w / 351, 1.15);
+  map.style.transform = `scale(${s})`;
+  $("mapWrap").style.height = (366 * s) + "px";
+}
+addEventListener("resize", fitMap);
+fitMap();
+
+// ===================== 路線計算 =====================
+function buildPath(order) {
+  const pts = order.map(i => P[i]);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  return { order, pts, cum, len: cum[cum.length - 1] };
+}
+const ROUTES = { up: buildPath(PATHS.up), down: buildPath(PATHS.down) };
+
+function pointAt(route, d) {
+  const { pts, cum } = route;
+  for (let i = 1; i < pts.length; i++) {
+    if (d <= cum[i]) {
+      const t = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+    }
+  }
+  return pts[pts.length - 1];
+}
+
+// 某站在這條路線上的位置（像素距離），楓林小徑會經過兩次
+function stationStops(route, st) {
+  const out = [];
+  route.order.forEach((p, i) => { if (st.pt.includes(p)) out.push(route.cum[i]); });
+  return out;
+}
+
+const pxPerSec = SPEED_M_PER_MIN / METERS_PER_PX / 60;
+const t0 = Date.now();
+// 一開始讓第一台車在「綜二館」前 200 公尺，跟設計稿一樣
+const startOffset = ROUTES.up.cum[1] - 200 / METERS_PER_PX;
+
+function simulate() {
+  const route = ROUTES[lastRouteDir];
+  const cycle = route.len + LAYOVER_MIN * 60 * pxPerSec;   // 一圈（含休息）的像素長度
+  const travelled = (Date.now() - t0) / 1000 * pxPerSec + startOffset;
+  const stops = stationStops(route, STATIONS[stationIdx]);
+
+  let best = null;
+  busEls.forEach((el, b) => {
+    const d = ((travelled - b * cycle / BUS_COUNT) % cycle + cycle) % cycle;
+    const running = d <= route.len;
+    if (running) {
+      const [x, y] = pointAt(route, d);
+      // 重新發車或換方向時直接跳過去，不要滑過整張地圖
+      const jump = el.dataset.dir !== lastRouteDir || el.dataset.running !== "1";
+      if (jump) el.style.transition = "none";
+      el.style.left = (x - 18.57) + "px";
+      el.style.top = (y - 14) + "px";
+      if (jump) { el.offsetWidth; el.style.transition = ""; }
+    }
+    el.dataset.dir = lastRouteDir;
+    el.dataset.running = running ? "1" : "0";
+    el.style.opacity = running ? 1 : 0;
+
+    // 這台車還要多久到本站
+    let px = null, road = null;
+    const ahead = running ? stops.filter(s => s >= d) : [];
+    if (ahead.length) {
+      px = ahead[0] - d; road = px;
+    } else {
+      px = (cycle - d) + stops[0];
+      road = (running ? route.len - d : 0) + stops[0];
+    }
+    if (!best || px < best.px) best = { px, road };
+  });
+
+  const sec = best.px / pxPerSec;
+  $("etaBig").textContent = sec < 45 ? "即將" : `約${Math.ceil(sec / 60)}分鐘`;
+  const m = Math.round(best.road * METERS_PER_PX / 10) * 10;
+  $("distText").textContent = m >= 1000 ? `${(m / 1000).toFixed(1)}公里` : `${m}公尺`;
+}
+
+// ===================== 搭乘狀態 =====================
+const ZONE_TEXT = { high: "高機率可上車", maybe: "可能可上車", next: "建議搭下一班" };
+
+function zoneStatus(i, remaining) {
+  if (remaining >= (i + 1) * zoneSize) return "high";   // 整區的人都上得去
+  if (remaining > i * zoneSize) return "maybe";         // 只有前面一部分上得去
+  return "next";
+}
+
+function renderBoarding() {
+  const remaining = Math.max(0, capacity - onBoard);
+  $("seatsText").textContent = `車上 ${onBoard} 人 · 剩餘座位 ${remaining}`;
+  document.querySelectorAll(".zone").forEach((el, i) => {
+    const s = zoneStatus(i, remaining);
+    el.dataset.s = s;
+    el.querySelector(".t").textContent = ZONE_TEXT[s];
+  });
+  $("liveDot").classList.toggle("on", live);
+  $("seats").title = live ? "感測器連線中" : (everLive ? "感測器暫時斷線" : "示範資料（未連上感測器）");
+}
+
+// ===================== 讀取感測器 =====================
+function applyData(j) {
+  if (typeof j.onBoard !== "number") return false;
+  onBoard = j.onBoard;
+  if (j.capacity > 0) capacity = j.capacity;
+  if (j.zoneSize > 0) zoneSize = j.zoneSize;
+  return true;
+}
+
+function setLive(on) {
+  live = on;
+  if (on) everLive = true;
+  else if (!everLive) demoStep();   // 從來沒連上：用示範資料
+  renderBoarding();
+}
+
+async function readLocal() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2500);
+  try {
+    const r = await fetch(SENSOR_URL, { cache: "no-store", signal: ctrl.signal });
+    return applyData(await r.json());
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 來源 1：ESP32
+async function pollLocal() {
+  setLive(await readLocal());
+  setTimeout(pollLocal, POLL_MS);
+}
+
+// 來源 2：雲端
+let deviceOnline = false;
+let lastCloudAt = 0;
+
+function startCloud() {
+  setInterval(() => setLive(deviceOnline && Date.now() - lastCloudAt < STALE_MS), POLL_MS);
+  const s = document.createElement("script");
+  s.src = MQTT_LIB;
+  s.onload = () => {
+    const client = mqtt.connect(MQTT_URL, {
+      clientId: "queuecue-web-" + Math.random().toString(16).slice(2, 10),
+      reconnectPeriod: 3000,
+    });
+    client.on("connect", () => client.subscribe(MQTT_TOPIC + "/#"));
+    client.on("message", (topic, payload) => {
+      const text = payload.toString();
+      if (topic.endsWith("/status")) {
+        deviceOnline = text === "online";
+        return;
+      }
+      try {
+        const j = JSON.parse(text);
+        // 伺服器會先給上一次的資料；太舊（感測器早就關了）就不用
+        const fresh = !(j.ts > 1e9) || Math.abs(Date.now() / 1000 - j.ts) < STALE_MS / 1000;
+        if (fresh && applyData(j)) {
+          lastCloudAt = Date.now();
+          setLive(deviceOnline);
+        }
+      } catch {}
+    });
+  };
+  document.head.appendChild(s);
+}
+
+async function startSensor() {
+  const forceCloud = new URLSearchParams(location.search).has("cloud");
+  if (location.protocol === "http:" && !forceCloud && await readLocal()) {
+    setLive(true);
+    setTimeout(pollLocal, POLL_MS);
+  } else {
+    startCloud();
+  }
+}
+
+let demoTick = 0;
+function demoStep() {
+  if (++demoTick % 4) return;   // 約 4 秒變一次
+  onBoard = Math.min(capacity, Math.max(0, onBoard + Math.round(Math.random() * 4 - 2)));
+}
+
+// ===================== 互動 =====================
+function setDir(d) {
+  dir = d;
+  if (d !== "fav") lastRouteDir = d;
+  store.set("qc-dir", d);
+  document.querySelectorAll(".tab[data-dir]").forEach(t => t.setAttribute("aria-selected", t.dataset.dir === d));
+  simulate();
+}
+document.querySelectorAll(".tab[data-dir]").forEach(t => t.addEventListener("click", () => setDir(t.dataset.dir)));
+
+// 時刻表：打開時才載入圖片，預設顯示目前選的上山／下山
+function showTimetable(which) {
+  document.querySelectorAll(".tab[data-tt]").forEach(t => t.setAttribute("aria-selected", t.dataset.tt === which));
+  const show = which === "up" ? $("ttUp") : $("ttDown");
+  const hide = which === "up" ? $("ttDown") : $("ttUp");
+  if (!show.src) show.src = show.dataset.src;
+  show.hidden = false;
+  hide.hidden = true;
+  show.parentElement.scrollTop = 0;
+}
+document.querySelectorAll(".tab[data-tt]").forEach(t => t.addEventListener("click", () => showTimetable(t.dataset.tt)));
+
+function selectStation(i) {
+  stationIdx = i;
+  store.set("qc-station", STATIONS[i].name);
+  $("stationName").textContent = STATIONS[i].name;
+  pinEls.forEach((p, j) => p.classList.toggle("current", j === i));
+  renderStationList();
+  simulate();
+}
+
+function renderStationList() {
+  $("stationList").innerHTML = "";
+  STATIONS.forEach((s, i) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", i === stationIdx);
+    btn.innerHTML = `<img src="${i === stationIdx ? "assets/pin-current.svg" : "assets/pin.svg"}" width="24" height="24" alt="">`;
+    btn.append(s.name);
+    btn.addEventListener("click", () => { selectStation(i); closeSheets(); });
+    li.appendChild(btn);
+    $("stationList").appendChild(li);
+  });
+}
+
+function openSheet(id) {
+  $("backdrop").classList.add("open");
+  $(id).classList.add("open");
+}
+function closeSheets() {
+  $("backdrop").classList.remove("open");
+  document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open"));
+}
+$("stationBtn").addEventListener("click", () => openSheet("stationSheet"));
+$("timetableBtn").addEventListener("click", () => {
+  showTimetable(lastRouteDir);
+  openSheet("timetableSheet");
+});
+$("backdrop").addEventListener("click", closeSheets);
+addEventListener("keydown", e => { if (e.key === "Escape") closeSheets(); });
+document.querySelectorAll(".footer a").forEach(a => a.addEventListener("click", e => e.preventDefault()));
+
+// ===================== 開始 =====================
+setDir(dir);
+selectStation(stationIdx);
+renderBoarding();
+setInterval(simulate, 1000);
+startSensor();
+</script>
+</body>
+</html>
