@@ -449,7 +449,7 @@ const STALE_MS = 15000;   // 超過 15 秒沒收到雲端資料，就當作感�
 
 // 預設值；連上感測器後會改用 ESP32 送來的設定
 let capacity = 30;   // 校車可載人數
-let zoneSize = 5;    // A、B、C 區各可排幾人
+let zoneSize = 10;   // A、B、C 區各可排幾人
 
 // 模擬校車（沒有 GPS 之前）
 const METERS_PER_PX = 5;      // 地圖上 1 像素 = 5 公尺
@@ -484,7 +484,7 @@ const store = {
 let dir = store.get("qc-dir", "up");
 let lastRouteDir = dir === "fav" ? "up" : dir;
 let stationIdx = Math.max(0, STATIONS.findIndex(s => s.name === store.get("qc-station", "綜二館")));
-let onBoard = capacity - 5;   // 還沒連上感測器前的示範值
+let onBoard = capacity - 15;  // 還沒連上感測器前的示範值（剩 15 位：A 綠、B 黃、C 紅）
 let everLive = false;
 let live = false;
 let etaSec = 180;   // 下一班車還要幾秒到本站（模擬）

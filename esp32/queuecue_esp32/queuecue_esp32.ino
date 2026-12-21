@@ -30,7 +30,7 @@
 #include "secrets.h"   // WIFI_SSID、WIFI_PASS
 
 const int BUS_CAPACITY = 30;   // 校車可載人數
-const int ZONE_SIZE    = 5;    // 候車區 A、B、C 各可排幾人
+const int ZONE_SIZE    = 10;   // 候車區 A、B、C 各可排幾人
 
 // ===== 雲端：要跟 web/index.html 裡的 MQTT_TOPIC 一樣 =====
 const char* MQTT_HOST  = "broker.hivemq.com";
