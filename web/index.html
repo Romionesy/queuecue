@@ -218,10 +218,44 @@
   .timetable { overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 7px; border: 1px solid #E6E3E1; min-height: 0; }
   .timetable img { width: 100%; height: auto; }
   .sheet .hint { font-size: var(--fs-m); color: #8A8582; text-align: center; margin-top: 8px; }
+  .sheet-close {
+    position: absolute; top: 8px; right: 12px;
+    width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center; color: #8A8582;
+  }
+  .sheet-close svg { width: 18px; height: 18px; }
+  .sheet .sheet-head { padding-right: 36px; }
+
+  /* ---------- 語音功能（給視障使用者） ---------- */
+  .sr { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .voice { display: flex; gap: 8px; margin: 18px 19px 0; }
+  .voice button {
+    flex: 1; min-width: 0; height: 46px; border-radius: 23px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; white-space: nowrap;
+    background: rgba(158,169,238,.2); color: var(--ink);
+    transition: background-color .2s, color .2s;
+  }
+  .voice button svg { width: 18px; height: 18px; flex: none; }
+  .voice .speak { flex: 1.35; background: var(--ink); color: var(--white); font-size: 14px; }
+  .voice .speak.talking { background: var(--pink); }
+  .voice [aria-pressed="true"] { background: var(--lavender); color: var(--white); }
+  .voice .mic.listening { background: var(--pink); color: var(--white); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(240,106,128,.25); } }
+  .voice-caption {
+    margin: 8px 24px 0; min-height: 0; max-height: 0; overflow: hidden;
+    font-size: var(--fs-m); line-height: 1.5; color: var(--ink);
+    background: rgba(240,106,128,.1); border-radius: 10px; padding: 0 12px;
+    transition: max-height .25s, padding .25s, opacity .25s; opacity: 0;
+  }
+  .voice-caption.show { max-height: 140px; padding: 8px 12px; opacity: 1; }
+  .voice-caption + .arrival { margin-top: 16px; }
+  @media (prefers-reduced-motion: reduce) { .voice .mic.listening { animation: none; } }
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
 
   <header class="navbar">
     <div class="logo" role="img" aria-label="QueueCue">
@@ -240,6 +274,25 @@
     <button class="tab" role="tab" data-dir="down" aria-selected="false">下山</button>
     <button class="tab" role="tab" data-dir="fav" aria-selected="false">我的最愛</button>
   </div>
+
+  <!-- 語音功能：給視障或不方便看螢幕的人 -->
+  <p class="sr">本頁有語音功能。「唸給我聽」會說出下一班車和搭乘狀態；「說站名」可以用說的切換站點或方向；「自動提醒」開啟後，校車快到站時會主動提醒。</p>
+  <div class="voice" role="group" aria-label="語音功能">
+    <button class="speak" id="speakBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <span id="speakLabel">唸給我聽</span>
+    </button>
+    <button class="mic" id="micBtn" type="button" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+      <span id="micLabel">說站名</span>
+    </button>
+    <button class="auto" id="autoBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+      <span>自動提醒</span>
+    </button>
+  </div>
+  <p class="voice-caption" id="voiceCaption" aria-hidden="true"></p>
+  <div class="sr" id="srLive" aria-live="assertive"></div>
 
   <section class="arrival">
     <div class="station-row">
@@ -262,20 +315,21 @@
   <section class="boarding">
     <div class="boarding-head">
       <h2>搭乘狀態</h2>
-      <div class="seats" id="seats" title="">
+      <div class="seats" id="seats">
         <span class="live-dot" id="liveDot"></span>
         <span id="seatsText">車上剩餘座位 5</span>
+        <span class="sr" id="seatsSource"></span>
       </div>
     </div>
     <ul class="zones">
-      <li class="zone" data-s="high"><span class="z">A區</span><span class="t">高機率可上車</span></li>
-      <li class="zone" data-s="maybe"><span class="z">B區</span><span class="t">可能可上車</span></li>
-      <li class="zone" data-s="next"><span class="z">C區</span><span class="t">建議搭下一班</span></li>
+      <li class="zone" data-s="high"><span class="z">A區</span><span class="sr zr"></span><span class="t">高機率可上車</span></li>
+      <li class="zone" data-s="maybe"><span class="z">B區</span><span class="sr zr"></span><span class="t">可能可上車</span></li>
+      <li class="zone" data-s="next"><span class="z">C區</span><span class="sr zr"></span><span class="t">建議搭下一班</span></li>
     </ul>
   </section>
 
   <h2 class="route-title">路線與即時位置</h2>
-  <div class="map-wrap" id="mapWrap">
+  <div class="map-wrap" id="mapWrap" role="group" aria-label="路線圖，點站牌可以切換站點">
     <div class="map" id="map">
       <div class="bg"></div>
       <img class="route" src="assets/route.svg" width="207.756" height="263.277" alt="">
@@ -308,15 +362,17 @@
 </footer>
 
 <div class="sheet-backdrop" id="backdrop"></div>
-<div class="sheet" id="stationSheet" role="dialog" aria-label="選擇站點">
+<div class="sheet" id="stationSheet" role="dialog" aria-modal="true" aria-labelledby="stationSheetTitle">
   <div class="grip"></div>
-  <h3>選擇站點</h3>
-  <ul id="stationList"></ul>
+  <button class="sheet-close" type="button" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h3 id="stationSheetTitle" tabindex="-1">選擇站點</h3>
+  <ul id="stationList" role="radiogroup" aria-labelledby="stationSheetTitle"></ul>
 </div>
-<div class="sheet tall" id="timetableSheet" role="dialog" aria-label="校車時刻表">
+<div class="sheet tall" id="timetableSheet" role="dialog" aria-modal="true" aria-labelledby="ttSheetTitle">
   <div class="grip"></div>
+  <button class="sheet-close" type="button" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="sheet-head">
-    <h3>校車時刻表</h3>
+    <h3 id="ttSheetTitle" tabindex="-1">校車時刻表</h3>
     <div class="tabs small" role="tablist">
       <button class="tab" role="tab" data-tt="up" aria-selected="true">上山</button>
       <button class="tab" role="tab" data-tt="down" aria-selected="false">下山</button>
@@ -381,6 +437,8 @@ let stationIdx = Math.max(0, STATIONS.findIndex(s => s.name === store.get("qc-st
 let onBoard = capacity - 5;   // 還沒連上感測器前的示範值
 let everLive = false;
 let live = false;
+let etaSec = 180;   // 下一班車還要幾秒到本站（模擬）
+let distM = 200;    // 下一班車離本站幾公尺（模擬）
 
 const $ = id => document.getElementById(id);
 const map = $("map");
@@ -396,12 +454,13 @@ STATIONS.forEach((s, i) => {
   pin.setAttribute("aria-label", s.name);
   pin.innerHTML = '<img class="def" src="assets/pin.svg" width="24" height="24" alt="">' +
                   '<img class="cur" src="assets/pin-current.svg" width="24" height="24" alt="">';
-  pin.addEventListener("click", () => selectStation(i));
+  pin.addEventListener("click", () => { selectStation(i); announcePlace(); });
   map.appendChild(pin);
   pinEls.push(pin);
 
   const tag = document.createElement("div");
   tag.className = "tag";
+  tag.setAttribute("aria-hidden", "true");   // 站名已經在站牌按鈕上，螢幕閱讀器不用唸兩次
   tag.style.left = s.tag[0] + "px";
   tag.style.top = s.tag[1] + "px";
   tag.innerHTML = s.html || s.name;
@@ -500,10 +559,15 @@ function simulate() {
   });
 
   const sec = best.px / pxPerSec;
-  $("etaBig").textContent = sec < 45 ? "即將" : `約${Math.ceil(sec / 60)}分鐘`;
-  const m = Math.round(best.road * METERS_PER_PX / 10) * 10;
-  $("distText").textContent = m >= 1000 ? `${(m / 1000).toFixed(1)}公里` : `${m}公尺`;
+  etaSec = sec;
+  // 文字沒變就不要重設，螢幕閱讀器才不會每秒重唸一次
+  setText($("etaBig"), sec < 45 ? "即將" : `約${Math.ceil(sec / 60)}分鐘`);
+  distM = Math.round(best.road * METERS_PER_PX / 10) * 10;
+  setText($("distText"), distPhrase());
 }
+
+function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+function distPhrase() { return distM >= 1000 ? `${(distM / 1000).toFixed(1)}公里` : `${distM}公尺`; }
 
 // ===================== 搭乘狀態 =====================
 const ZONE_TEXT = { high: "高機率可上車", maybe: "可能可上車", next: "建議搭下一班" };
@@ -516,14 +580,23 @@ function zoneStatus(i, remaining) {
 
 function renderBoarding() {
   const remaining = Math.max(0, capacity - onBoard);
-  $("seatsText").textContent = `車上 ${onBoard} 人 · 剩餘座位 ${remaining}`;
+  setText($("seatsText"), `車上 ${onBoard} 人 · 剩餘座位 ${remaining}`);
   document.querySelectorAll(".zone").forEach((el, i) => {
     const s = zoneStatus(i, remaining);
     el.dataset.s = s;
-    el.querySelector(".t").textContent = ZONE_TEXT[s];
+    setText(el.querySelector(".t"), ZONE_TEXT[s]);
+    setText(el.querySelector(".zr"), `，${zoneRange(i)}：`);
   });
   $("liveDot").classList.toggle("on", live);
-  $("seats").title = live ? "感測器連線中" : (everLive ? "感測器暫時斷線" : "示範資料（未連上感測器）");
+  setText($("seatsSource"), `（${sourceText()}）`);
+}
+
+function sourceText() {
+  return live ? "感測器連線中" : (everLive ? "感測器暫時斷線" : "示範資料（未連上感測器）");
+}
+// 每一區對應排隊第幾位
+function zoneRange(i) {
+  return i < 2 ? `排隊第 ${i * zoneSize + 1} 到 ${(i + 1) * zoneSize} 位` : `排隊第 ${i * zoneSize + 1} 位以後`;
 }
 
 // ===================== 讀取感測器 =====================
@@ -619,7 +692,10 @@ function setDir(d) {
   document.querySelectorAll(".tab[data-dir]").forEach(t => t.setAttribute("aria-selected", t.dataset.dir === d));
   simulate();
 }
-document.querySelectorAll(".tab[data-dir]").forEach(t => t.addEventListener("click", () => setDir(t.dataset.dir)));
+document.querySelectorAll(".tab[data-dir]").forEach(t => t.addEventListener("click", () => {
+  setDir(t.dataset.dir);
+  if (t.dataset.dir !== "fav") announcePlace();
+}));
 
 // 時刻表：打開時才載入圖片，預設顯示目前選的上山／下山
 function showTimetable(which) {
@@ -652,20 +728,37 @@ function renderStationList() {
     btn.setAttribute("aria-checked", i === stationIdx);
     btn.innerHTML = `<img src="${i === stationIdx ? "assets/pin-current.svg" : "assets/pin.svg"}" width="24" height="24" alt="">`;
     btn.append(s.name);
-    btn.addEventListener("click", () => { selectStation(i); closeSheets(); });
+    btn.addEventListener("click", () => { selectStation(i); closeSheets(); announcePlace(); });
     li.appendChild(btn);
     $("stationList").appendChild(li);
   });
 }
 
+// 底部選單：打開時把焦點移進去、背後的頁面暫時不能點；關掉後焦點回到原本的按鈕
+let sheetOpener = null;
+function setSheet(el, open) {
+  el.classList.toggle("open", open);
+  el.inert = !open;
+  el.setAttribute("aria-hidden", String(!open));
+}
 function openSheet(id) {
+  sheetOpener = document.activeElement;
   $("backdrop").classList.add("open");
-  $(id).classList.add("open");
+  setSheet($(id), true);
+  $("app").inert = true;
+  document.querySelector(".footer").inert = true;
+  setTimeout(() => $(id).querySelector("h3").focus({ preventScroll: true }), 50);
 }
 function closeSheets() {
+  const wasOpen = document.querySelector(".sheet.open");
   $("backdrop").classList.remove("open");
-  document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open"));
+  document.querySelectorAll(".sheet").forEach(s => setSheet(s, false));
+  $("app").inert = false;
+  document.querySelector(".footer").inert = false;
+  if (wasOpen && sheetOpener && sheetOpener.isConnected) sheetOpener.focus({ preventScroll: true });
 }
+document.querySelectorAll(".sheet").forEach(s => setSheet(s, false));
+document.querySelectorAll(".sheet-close").forEach(b => b.addEventListener("click", closeSheets));
 $("stationBtn").addEventListener("click", () => openSheet("stationSheet"));
 $("timetableBtn").addEventListener("click", () => {
   showTimetable(lastRouteDir);
@@ -675,12 +768,235 @@ $("backdrop").addEventListener("click", closeSheets);
 addEventListener("keydown", e => { if (e.key === "Escape") closeSheets(); });
 document.querySelectorAll(".footer a").forEach(a => a.addEventListener("click", e => e.preventDefault()));
 
+// ===================== 語音功能（給視障使用者） =====================
+// 1. 唸給我聽：用手機內建的語音，說出站名、下一班車、剩幾個位子、每一區能不能上車
+// 2. 說站名：用說的切換站點或上山／下山，也可以問「還有幾個位子」「車多久到」
+// 3. 自動提醒：校車快到站、或能不能上車有變化時，主動用語音提醒
+const synth = window.speechSynthesis;
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const VOICE_RATE = 1.05;
+let zhVoice = null;
+let speaking = false;
+let captionTimer = null;
+
+function pickVoice() {
+  const vs = synth ? synth.getVoices() : [];
+  zhVoice = vs.find(v => /zh[-_]TW/i.test(v.lang)) ||
+            vs.find(v => /zh[-_](HK|Hant)/i.test(v.lang)) ||
+            vs.find(v => /^zh/i.test(v.lang)) || null;
+}
+if (synth) {
+  pickVoice();
+  if (synth.addEventListener) synth.addEventListener("voiceschanged", pickVoice);
+}
+
+function setSpeaking(on) {
+  speaking = on;
+  $("speakBtn").classList.toggle("talking", on);
+  $("speakLabel").textContent = on ? "停止播放" : "唸給我聽";
+}
+
+function showCaption(text) {
+  clearTimeout(captionTimer);
+  $("voiceCaption").textContent = text;
+  $("voiceCaption").classList.add("show");
+}
+function hideCaption(delay = 1500) {
+  clearTimeout(captionTimer);
+  captionTimer = setTimeout(() => $("voiceCaption").classList.remove("show"), delay);
+}
+
+function say(text, interrupt = true) {
+  showCaption(text);
+  if (!synth) {
+    // 不支援語音合成：交給螢幕閱讀器唸
+    $("srLive").textContent = "";
+    setTimeout(() => { $("srLive").textContent = text; }, 50);
+    hideCaption(6000);
+    return;
+  }
+  if (interrupt) synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "zh-TW";
+  if (zhVoice) u.voice = zhVoice;
+  u.rate = VOICE_RATE;
+  u.onstart = () => setSpeaking(true);
+  u.onend = u.onerror = () => {
+    if (!synth.speaking) { setSpeaking(false); hideCaption(); }
+  };
+  synth.speak(u);
+}
+
+function stopSpeaking() {
+  if (synth) synth.cancel();
+  setSpeaking(false);
+  hideCaption(0);
+}
+
+// ---------- 要唸的內容 ----------
+const remainingSeats = () => Math.max(0, capacity - onBoard);
+const dirName = () => lastRouteDir === "up" ? "上山" : "下山";
+
+function etaPhrase() {
+  return etaSec < 45 ? "即將到站" : `約 ${Math.ceil(etaSec / 60)} 分鐘後到站`;
+}
+function seatsPhrase() {
+  const r = remainingSeats();
+  if (r <= 0) return "車上已經客滿，建議搭下一班。";
+  return `車上還有 ${r} 個空位，排隊前 ${r} 位的人應該都能上車。`;
+}
+function zonesPhrase() {
+  const r = remainingSeats();
+  return ["A", "B", "C"].map((z, i) => `${z}區，${zoneRange(i)}，${ZONE_TEXT[zoneStatus(i, r)]}`).join("。") + "。";
+}
+function sourcePhrase() {
+  if (live) return "";
+  return everLive ? "提醒你，感測器暫時斷線，人數可能不是最新的。" : "提醒你，目前顯示的是示範資料。";
+}
+function fullSummary() {
+  return `${STATIONS[stationIdx].name}，${dirName()}方向。下一班車${etaPhrase()}，距離本站 ${distPhrase()}。` +
+         seatsPhrase() + zonesPhrase() + sourcePhrase();
+}
+
+$("speakBtn").addEventListener("click", () => {
+  if (speaking) stopSpeaking();
+  else say(fullSummary());
+});
+
+// ---------- 自動提醒 ----------
+let autoOn = store.get("qc-auto", "0") === "1";
+let autoState = null;
+let lastAutoAt = 0;
+
+function currentAutoState() {
+  const r = remainingSeats();
+  return {
+    soon: etaSec < 45,
+    min: Math.ceil(etaSec / 60),
+    zones: [0, 1, 2].map(i => zoneStatus(i, r)).join(","),
+  };
+}
+
+function autoCheck() {
+  if (!autoOn) return;
+  const now = currentAutoState();
+  const prev = autoState;
+  autoState = now;
+  if (!prev) return;
+  let msg = null;
+  if (now.soon && !prev.soon) {
+    msg = `${STATIONS[stationIdx].name}，${dirName()}的校車即將到站，請準備上車。` + seatsPhrase();
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  } else if (!now.soon && now.min <= 3 && now.min < prev.min) {
+    msg = `下一班車約 ${now.min} 分鐘到站。` + seatsPhrase();
+  } else if (now.zones !== prev.zones && Date.now() - lastAutoAt > 20000) {
+    msg = "搭乘狀態更新。" + seatsPhrase();
+  }
+  if (msg && !(synth && synth.speaking)) {
+    lastAutoAt = Date.now();
+    say(msg, false);
+  }
+}
+
+function setAuto(on, announce) {
+  autoOn = on;
+  store.set("qc-auto", on ? "1" : "0");
+  $("autoBtn").setAttribute("aria-pressed", String(on));
+  autoState = on ? currentAutoState() : null;
+  if (announce) {
+    say(on ? "已開啟自動提醒。校車快到站，或能不能上車有變化時，會主動告訴你。請把手機音量打開。"
+           : "已關閉自動提醒。");
+  }
+}
+$("autoBtn").addEventListener("click", () => setAuto(!autoOn, true));
+
+// ---------- 說站名（語音輸入） ----------
+const STATION_WORDS = [
+  ["北校門", "北門", "校門口"],
+  ["綜二", "綜合二館", "總二", "宗二"],
+  ["楓林", "風林", "豐林"],
+  ["人社", "生科", "人文社會"],
+  ["台積", "臺積", "台機", "抬機"],
+  ["竹師", "教育學院", "南門", "竹教"],
+  ["奕園", "亦園", "易園", "弈園", "義園"],
+];
+
+function handleCommand(alts) {
+  const t = alts.join(" ").replace(/\s/g, "");
+  let changed = false;
+  if (/下山|往下/.test(t)) { setDir("down"); changed = true; }
+  else if (/上山|往上/.test(t)) { setDir("up"); changed = true; }
+  const hit = STATION_WORDS.findIndex(ws => ws.some(w => t.includes(w)));
+  if (hit >= 0) { selectStation(hit); changed = true; }
+
+  if (changed) return say(fullSummary());
+  if (/位|座|幾個人|搭得上|上得去|擠|滿|排/.test(t)) return say(seatsPhrase() + zonesPhrase() + sourcePhrase());
+  if (/多久|幾分|什麼時候|到站|來|公車|校車/.test(t)) return say(`下一班車${etaPhrase()}，距離本站 ${distPhrase()}。`);
+  if (/狀態|資訊|全部|唸|念|說/.test(t)) return say(fullSummary());
+  say(`我聽到的是「${alts[0]}」，但不確定要做什麼。可以說站名，例如「台積館」，或問「還有幾個位子」、「車多久到」。`);
+}
+
+let rec = null;
+let listening = false;
+
+function setListening(on) {
+  listening = on;
+  $("micBtn").classList.toggle("listening", on);
+  $("micBtn").setAttribute("aria-pressed", String(on));
+  $("micLabel").textContent = on ? "聆聽中…" : "說站名";
+}
+
+if (SpeechRec) {
+  $("micBtn").hidden = false;
+  $("micBtn").setAttribute("aria-pressed", "false");
+  $("micBtn").setAttribute("aria-label", "說站名：按下後說出站名或問題");
+  $("micBtn").addEventListener("click", () => {
+    if (listening) { rec.stop(); return; }
+    stopSpeaking();
+    rec = new SpeechRec();
+    rec.lang = "zh-TW";
+    rec.interimResults = false;
+    rec.maxAlternatives = 3;
+    let got = false;
+    rec.onstart = () => {
+      setListening(true);
+      showCaption("請說站名，例如「台積館」，或問「還有幾個位子」");
+      if (navigator.vibrate) navigator.vibrate(40);
+    };
+    rec.onresult = e => {
+      got = true;
+      const alts = Array.from(e.results[0]).map(a => a.transcript);
+      handleCommand(alts);
+    };
+    rec.onerror = e => {
+      got = true;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") say("需要允許使用麥克風，才能用說的查詢。");
+      else if (e.error === "no-speech") say("沒有聽到聲音，請再按一次「說站名」。");
+      else say("語音辨識暫時無法使用，請稍後再試。");
+    };
+    rec.onend = () => {
+      setListening(false);
+      if (!got) hideCaption(0);
+    };
+    try { rec.start(); } catch { setListening(false); }
+  });
+}
+
+// 用列表或地圖切換站點時，如果有開自動提醒，也唸一次
+let voiceReady = false;
+function announcePlace() {
+  if (voiceReady && autoOn) say(fullSummary());
+  autoState = autoOn ? currentAutoState() : null;
+}
+
 // ===================== 開始 =====================
 setDir(dir);
 selectStation(stationIdx);
 renderBoarding();
-setInterval(simulate, 1000);
+setAuto(autoOn, false);
+setInterval(() => { simulate(); autoCheck(); }, 1000);
 startSensor();
+voiceReady = true;
 </script>
 </body>
 </html>
