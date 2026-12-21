@@ -218,6 +218,51 @@
   .timetable { overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 7px; border: 1px solid #E6E3E1; min-height: 0; }
   .timetable img { width: 100%; height: auto; }
   .sheet .hint { font-size: var(--fs-m); color: #8A8582; text-align: center; margin-top: 8px; }
+
+  /* ---------- 時刻表文字版 ---------- */
+  .tt-mode { display: flex; gap: 6px; margin: 0 0 10px; }
+  .tt-mode button {
+    flex: 1; height: 34px; border-radius: 17px; font-size: 13px;
+    background: rgba(158,169,238,.18); color: var(--ink);
+  }
+  .tt-mode button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+  .tt-text { padding: 12px 12px 18px; color: var(--ink); font-size: 13px; }
+  .tt-text h4 { margin: 18px 0 8px; font-size: 15px; font-weight: 400; }
+  .tt-text h4 small { font-size: 11px; color: #8A8582; margin-left: 4px; }
+  .tt-next { background: rgba(240,106,128,.08); border-radius: 12px; padding: 12px; }
+  .tt-next h4 { margin: 0 0 8px; }
+  .tt-next ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .tt-next li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .tt-next li b { font-size: 20px; font-weight: 400; letter-spacing: 1px; min-width: 62px; }
+  .tt-next li .in { margin-left: auto; color: #8A8582; font-size: 12px; white-space: nowrap; }
+  .tt-next .none { font-size: 13px; line-height: 1.6; }
+  .tt-say {
+    margin-top: 10px; width: 100%; height: 40px; border-radius: 20px;
+    background: var(--ink); color: var(--white); font-size: 13px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .tt-say svg { width: 16px; height: 16px; }
+  .ln { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; color: var(--white); white-space: nowrap; }
+  .ln.g { background: #2E9E4F; } .ln.r { background: #D4307A; } .ln.b { background: var(--ink); } .ln.w { background: var(--lavender); }
+  .tt-meta { margin: 12px 0 0; font-size: 12px; line-height: 1.7; color: #6E6967; }
+  .tt-warn { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: #B23A2A; background: rgba(200,92,74,.1); border-radius: 8px; padding: 6px 10px; }
+  .tt-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; font-size: 11px; align-items: center; }
+  .tt-text details { margin-top: 8px; font-size: 12px; line-height: 1.7; }
+  .tt-text summary { cursor: pointer; color: #6E6967; }
+  .tt-row { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid #EEEBE9; }
+  .tt-row .h { width: 26px; flex: none; font-size: 16px; text-align: right; padding-top: 3px; }
+  .tt-row.now .h { color: var(--pink); }
+  .tt-row ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+  .tt-row li {
+    min-width: 46px; height: 28px; border-radius: 8px; padding: 0 6px;
+    display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 14px;
+  }
+  .tt-row li.g { color: #1E8A3E; background: rgba(46,158,79,.1); }
+  .tt-row li.r { color: #C2266C; background: rgba(212,48,122,.09); }
+  .tt-row li.b { color: var(--ink); background: rgba(63,58,56,.08); }
+  .tt-row li.w { color: #5E68B8; background: rgba(158,169,238,.18); }
+  .tt-row li.past { opacity: .35; }
+  .tt-row li i { font-style: normal; font-size: 9px; }
   .sheet-close {
     position: absolute; top: 8px; right: 12px;
     width: 40px; height: 40px; border-radius: 50%;
@@ -276,7 +321,7 @@
   </div>
 
   <!-- 語音功能：給視障或不方便看螢幕的人 -->
-  <p class="sr">本頁有語音功能。「唸給我聽」會說出下一班車和搭乘狀態；「說站名」可以用說的切換站點或方向；「自動提醒」開啟後，校車快到站時會主動提醒。</p>
+  <p class="sr">本頁有語音功能。「唸給我聽」會說出下一班車和搭乘狀態；「說站名」可以用說的切換站點或方向，也可以問「下一班幾點」；「自動提醒」開啟後，校車快到站時會主動提醒。</p>
   <div class="voice" role="group" aria-label="語音功能">
     <button class="speak" id="speakBtn" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12"/></svg>
@@ -378,11 +423,16 @@
       <button class="tab" role="tab" data-tt="down" aria-selected="false">下山</button>
     </div>
   </div>
-  <div class="timetable">
-    <img id="ttUp" data-src="assets/timetable-up.webp" width="1100" height="1556" alt="校園公車上山時刻表">
-    <img id="ttDown" data-src="assets/timetable-down.webp" width="1100" height="1556" alt="校園公車下山時刻表" hidden>
+  <div class="tt-mode" role="group" aria-label="顯示方式">
+    <button type="button" data-mode="text" aria-pressed="true">文字版（可朗讀）</button>
+    <button type="button" data-mode="img" aria-pressed="false">原始圖片</button>
   </div>
-  <p class="hint">兩指放大可以看清楚</p>
+  <div class="timetable" id="ttBox">
+    <div class="tt-text" id="ttText"></div>
+    <img id="ttUp" data-src="assets/timetable-up.webp" width="1100" height="1556" alt="校園公車上山時刻表圖片，文字內容請切換到文字版" hidden>
+    <img id="ttDown" data-src="assets/timetable-down.webp" width="1100" height="1556" alt="校園公車下山時刻表圖片，文字內容請切換到文字版" hidden>
+  </div>
+  <p class="hint" id="ttHint" hidden>兩指放大可以看清楚</p>
 </div>
 
 <script>
@@ -697,16 +747,226 @@ document.querySelectorAll(".tab[data-dir]").forEach(t => t.addEventListener("cli
   if (t.dataset.dir !== "fav") announcePlace();
 }));
 
-// 時刻表：打開時才載入圖片，預設顯示目前選的上山／下山
-function showTimetable(which) {
-  document.querySelectorAll(".tab[data-tt]").forEach(t => t.setAttribute("aria-selected", t.dataset.tt === which));
-  const show = which === "up" ? $("ttUp") : $("ttDown");
-  const hide = which === "up" ? $("ttDown") : $("ttUp");
-  if (!show.src) show.src = show.dataset.src;
-  show.hidden = false;
-  hide.hidden = true;
-  show.parentElement.scrollTop = 0;
+// ===================== 校車時刻表（文字版） =====================
+// 依學校公告的時刻表圖片逐格整理（平日班次）。
+// 每一格：分鐘 + 路線（g 綠線、r 紅線、b 綠紅兩線同時、w 綜二館發車）+ 記號（* 大型巴士、# 週六也行駛）
+const TT = {
+  valid: ["2026-10-05", "2026-11-07"],
+  noService: ["2026-10-09", "2026-10-10", "2026-10-11"],   // 國慶連假停駛
+  up: [
+    { from: "北校門口", note: "", rows: {
+      7: "20r 45r 50r",
+      8: "05r 15r 25r* 35r 40r*# 45r 50r* 55r*",
+      9: "00g 05r 15g 25r 35r* 40r* 45r 50r* 55r*",
+      10: "00r 05r* 10r* 20g 35r 55g",
+      11: "15r 35g 55r",
+      12: "00r* 05r* 10r# 15g 30r 40r* 50r* 55r",
+      13: "00r* 05r* 10r# 15r* 20r 25g 35r 45r 55r",
+      14: "00g 05r* 10g 15r 25g 35r 45g 55r",
+      15: "00r 05r 10r* 15r* 20r 25r* 30g 35r 50g",
+      16: "10r 20g# 25r 35g 50r",
+      17: "05r 15r 20r 25r 35r 45g 55r",
+      18: "00r* 05g 10r 15r* 25r 30r 35r* 50g*",
+      19: "05g 30r 55g",
+      20: "25g 50r",
+      21: "05g 25g 45r",
+      22: "00g 20g",
+    } },
+    { from: "綜二館", note: "從綜二館發車，繞一圈回到綜二館", rows: {
+      8: "35w 45w 50w 55w",
+      9: "25w 35w 40w 45w 50w 55w",
+      10: "00w 05w 10w",
+      11: "55w",
+      12: "00w 05w 10w 30w 40w 50w",
+      13: "00w 05w 10w 15w 45w 55w",
+      14: "55w",
+      15: "05w 10w 15w 20w 25w",
+      17: "05w 15w 25w",
+      18: "15w* 20w 25w",
+    } },
+  ],
+  down: [
+    { from: "台積館", note: "", rows: {
+      7: "27r 52r 57r",
+      8: "12r 22r 32r* 42b 47r*# 52b 57b*",
+      9: "02b* 07g 12r 22g 32b 42b* 47b* 52b 57b*",
+      10: "02b* 07b 12b* 17b* 27g 42r",
+      11: "02g 22r 42g",
+      12: "02b 07b* 12b* 17b# 22g 37b 47b* 57b*",
+      13: "02r 07b* 12b* 17b# 22b* 27r 32g 42r 52b",
+      14: "02b 07g 12r* 17g 22r 32g 42r 52g",
+      15: "02b 07r 12b 17b* 22b* 27b 32r* 37g 42r 57g",
+      16: "17r 27g# 32r 42g 57r",
+      17: "12b 22b 27r 32b 42r 52g",
+      18: "02r 07r* 12g 17r 22b* 27g 32b 37r 42r* 57g*",
+      19: "12g 37r",
+      20: "02g 32g 57r",
+      21: "12g 32g 52r",
+      22: "07g 27g",
+    } },
+  ],
+};
+const LINE_NAME = { g: "綠線", r: "紅線", b: "綠線和紅線同時發車", w: "綜二館發車" };
+const LINE_SHORT = { g: "綠線", r: "紅線", b: "綠紅同時", w: "綜二發車" };
+
+// 把字串整理成一班一班的資料
+TT.up.concat(TT.down).forEach(src => {
+  src.list = [];
+  Object.keys(src.rows).map(Number).sort((a, b) => a - b).forEach(h => {
+    src.rows[h].split(" ").forEach(tok => {
+      const m = parseInt(tok, 10);
+      src.list.push({ h, m, t: h * 60 + m, line: tok[2], big: tok.includes("*"), sat: tok.includes("#"), from: src.from });
+    });
+  });
+});
+
+// 台灣時間的今天
+function taipeiNow() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short",
+  }).formatToParts(new Date()).map(p => [p.type, p.value]));
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    min: Number(parts.hour) * 60 + Number(parts.minute),
+    wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday),
+  };
 }
+function addDays(date, n) {
+  const d = new Date(date + "T12:00:00+08:00");
+  d.setUTCDate(d.getUTCDate() + n);
+  return { date: d.toISOString().slice(0, 10), wd: (new Date(date + "T12:00:00+08:00").getUTCDay() + n) % 7 };
+}
+// 某一天有哪些班次：週日、國定假日停駛；週六只有標 # 的班
+function runsOn(day, b) {
+  if (day.wd === 0 || TT.noService.includes(day.date)) return false;
+  return day.wd !== 6 || b.sat;
+}
+function ttExpired(today) { return today.date > TT.valid[1] || today.date < TT.valid[0]; }
+
+// 接下來 n 班（找不到今天的，就找下一個有車的日子）
+function nextRuns(which, n = 3) {
+  const now = taipeiNow();
+  const all = TT[which].flatMap(s => s.list).sort((a, b) => a.t - b.t);
+  const today = all.filter(b => runsOn(now, b) && b.t >= now.min).slice(0, n);
+  if (today.length) return { now, runs: today, later: null };
+  for (let i = 1; i <= 7; i++) {
+    const day = addDays(now.date, i);
+    const first = all.filter(b => runsOn(day, b));
+    if (first.length) return { now, runs: [], later: { day, bus: first[0] } };
+  }
+  return { now, runs: [], later: null };
+}
+
+const hhmm = b => `${b.h}:${String(b.m).padStart(2, "0")}`;
+const spokenTime = b => `${b.h}點${String(b.m).padStart(2, "0")}分`;
+const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
+
+function busDesc(b, withSat = true) {
+  const line = b.line === "w" ? "綜二館發車，繞一圈回綜二館" : LINE_NAME[b.line];
+  return [line, b.big ? "大型巴士" : "", withSat && b.sat ? "週六也有這班" : ""].filter(Boolean).join("，");
+}
+function untilText(mins) {
+  if (mins <= 0) return "現在發車";
+  if (mins < 60) return `${mins} 分鐘後`;
+  return `${Math.floor(mins / 60)} 小時${mins % 60 ? ` ${mins % 60} 分` : ""}後`;
+}
+
+function ttSpeech(which) {
+  const r = nextRuns(which);
+  const dirTxt = which === "up" ? "上山" : "下山";
+  const origins = TT[which].map(s => s.from).join("、");
+  let text = "";
+  if (ttExpired(r.now)) text += `提醒你，這份時刻表的適用期間是 ${fmtDate(TT.valid[0])} 到 ${fmtDate(TT.valid[1])}，現在可能已經改版，請以學校公告為準。`;
+  if (r.runs.length) {
+    text += `依時刻表，${dirTxt}接下來的班次是：` +
+      r.runs.map(b => `${spokenTime(b)}，${busDesc(b, false)}，${untilText(b.t - r.now.min)}`).join("；") + "。";
+  } else if (r.later) {
+    const d = r.later.day;
+    text += `今天${dirTxt}的校車已經沒有班次了。下一班是星期${WEEKDAY[d.wd]}，${spokenTime(r.later.bus)}，從${r.later.bus.from}發車。`;
+  } else {
+    text += `目前查不到${dirTxt}的班次。`;
+  }
+  text += `這是${origins.replace("、", "和")}的發車時間，到你這一站還要再加上車程。`;
+  return text;
+}
+function fmtDate(d) { const [, m, day] = d.split("-"); return `${Number(m)}月${Number(day)}日`; }
+
+const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12"/></svg>';
+
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function renderTimetableText(which) {
+  const r = nextRuns(which);
+  const now = r.now;
+  const dirTxt = which === "up" ? "上山" : "下山";
+  let h = `<section class="tt-next" aria-labelledby="ttNextTitle"><h4 id="ttNextTitle">${dirTxt}接下來的班次</h4>`;
+  if (r.runs.length) {
+    h += "<ol>" + r.runs.map(b => {
+      const mins = b.t - now.min;
+      return `<li><b>${hhmm(b)}</b><span class="ln ${b.line}">${LINE_SHORT[b.line]}</span>` +
+        `<span>${esc(b.from)}${b.big ? "・大巴" : ""}</span><span class="in">${untilText(mins)}</span></li>`;
+    }).join("") + "</ol>";
+  } else if (r.later) {
+    h += `<p class="none">今天的班次已經結束。下一班是星期${WEEKDAY[r.later.day.wd]} ${hhmm(r.later.bus)}（${esc(r.later.bus.from)}發車）。</p>`;
+  } else {
+    h += `<p class="none">目前查不到班次。</p>`;
+  }
+  h += `<button class="tt-say" type="button" id="ttSay">${SPEAKER_SVG}唸出接下來的班次</button></section>`;
+
+  if (ttExpired(now)) h += `<p class="tt-warn">這份時刻表適用 ${TT.valid[0].replaceAll("-", "/")}–${TT.valid[1].slice(5).replace("-", "/")}，現在可能已經改版，請以學校公告為準。</p>`;
+  h += `<p class="tt-meta">平日（週一至週五）班次。週六只有標 # 的班次，週日及國定假日停駛。表上是起點的發車時間，校巴在尖峰時段可能會誤點幾分鐘。</p>`;
+  h += `<div class="tt-legend" aria-label="圖例"><span class="ln g">綠線</span>順時針 <span class="ln r">紅線</span>逆時針 ` +
+       (which === "down" ? `<span class="ln b">綠紅同時</span>兩線同時發車 ` : `<span class="ln w">綜二發車</span>繞一圈回綜二 `) +
+       `<span>● 大型巴士</span><span># 週六也行駛</span></div>`;
+  h += `<details><summary>兩條路線經過哪些站</summary>` +
+       `<p><b>綠線（順時針）</b>：北校門口 → 綜二館 → 楓林小徑 → 奕園停車場 → 竹師教育學院大樓／南門停車場 → 台積館 → 人社院／生科館 → 綜二館 → 北校門口</p>` +
+       `<p><b>紅線（逆時針）</b>：北校門口 → 綜二館 → 楓林小徑 → 人社院／生科館 → 台積館 → 竹師教育學院大樓／南門停車場 → 奕園停車場 → 綜二館 → 北校門口</p>` +
+       (which === "down" ? `<p>下山路線不停靠女宿前站點。</p>` : "") + `</details>`;
+
+  const todayRuns = b => runsOn(now, b);
+  TT[which].forEach(src => {
+    h += `<h4>${esc(src.from)}發車${src.note ? `<small>${esc(src.note)}</small>` : ""}</h4>`;
+    Object.keys(src.rows).map(Number).sort((a, b) => a - b).forEach(hr => {
+      const buses = src.list.filter(b => b.h === hr);
+      const isNow = Math.floor(now.min / 60) === hr;
+      h += `<div class="tt-row${isNow ? " now" : ""}"><span class="h" aria-hidden="true">${hr}</span><ul aria-label="${hr} 點">` +
+        buses.map(b => {
+          const past = b.t < now.min || !todayRuns(b);
+          const marks = (b.big ? "<i>●</i>" : "") + (b.sat ? "<i>#</i>" : "");
+          return `<li class="${b.line}${past ? " past" : ""}"><span aria-hidden="true">${String(b.m).padStart(2, "0")}${marks}</span>` +
+                 `<span class="sr">${spokenTime(b)}，${busDesc(b)}</span></li>`;
+        }).join("") + "</ul></div>";
+    });
+  });
+  $("ttText").innerHTML = h;
+  $("ttSay").addEventListener("click", () => say(ttSpeech(which)));
+}
+
+// 時刻表：預設文字版（螢幕閱讀器可以唸），也可以切回原始圖片
+let ttWhich = "up";
+let ttMode = store.get("qc-tt-mode", "text");
+function showTimetable(which) {
+  ttWhich = which;
+  document.querySelectorAll(".tab[data-tt]").forEach(t => t.setAttribute("aria-selected", t.dataset.tt === which));
+  document.querySelectorAll(".tt-mode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === ttMode)));
+  const text = ttMode === "text";
+  $("ttText").hidden = !text;
+  $("ttHint").hidden = text;
+  ["up", "down"].forEach(d => {
+    const img = d === "up" ? $("ttUp") : $("ttDown");
+    const on = !text && d === which;
+    if (on && !img.src) img.src = img.dataset.src;
+    img.hidden = !on;
+  });
+  if (text) renderTimetableText(which);
+  $("ttBox").scrollTop = 0;
+}
+document.querySelectorAll(".tt-mode button").forEach(b => b.addEventListener("click", () => {
+  ttMode = b.dataset.mode;
+  store.set("qc-tt-mode", ttMode);
+  showTimetable(ttWhich);
+}));
 document.querySelectorAll(".tab[data-tt]").forEach(t => t.addEventListener("click", () => showTimetable(t.dataset.tt)));
 
 function selectStation(i) {
@@ -929,11 +1189,12 @@ function handleCommand(alts) {
   const hit = STATION_WORDS.findIndex(ws => ws.some(w => t.includes(w)));
   if (hit >= 0) { selectStation(hit); changed = true; }
 
+  if (/時刻|幾點|班次|末班|最後一班|首班|第一班|發車/.test(t)) return say(ttSpeech(lastRouteDir));
   if (changed) return say(fullSummary());
   if (/位|座|幾個人|搭得上|上得去|擠|滿|排/.test(t)) return say(seatsPhrase() + zonesPhrase() + sourcePhrase());
   if (/多久|幾分|什麼時候|到站|來|公車|校車/.test(t)) return say(`下一班車${etaPhrase()}，距離本站 ${distPhrase()}。`);
   if (/狀態|資訊|全部|唸|念|說/.test(t)) return say(fullSummary());
-  say(`我聽到的是「${alts[0]}」，但不確定要做什麼。可以說站名，例如「台積館」，或問「還有幾個位子」、「車多久到」。`);
+  say(`我聽到的是「${alts[0]}」，但不確定要做什麼。可以說站名，例如「台積館」，或問「還有幾個位子」、「下一班幾點」。`);
 }
 
 let rec = null;
